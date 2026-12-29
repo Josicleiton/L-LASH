@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LÊ LASH</title>
+<style>
+:root{--claro:#F8E9ED;--nude:#E8C6CF;--queimado:#C9879B;--dourado:#C9A46A;--texto:#493A40}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--claro);color:var(--texto)}
+.app{max-width:480px;margin:0 auto;padding-bottom:84px}
+header{background:#fff;text-align:center;padding:18px}
+header h1{margin:0;color:var(--dourado);letter-spacing:3px;font-size:22px}
+main{padding:16px;display:grid;gap:16px}
+.card{background:#fff;border-radius:20px;padding:18px;box-shadow:0 4px 14px rgba(73,58,64,.08)}
+.valor{font-size:28px;display:block;margin:6px 0 12px}
+.barra{height:12px;background:var(--nude);border-radius:99px;overflow:hidden}
+.preench{height:100%;background:linear-gradient(90deg,var(--queimado),var(--dourado));transition:width .6s}
+.mapa{position:relative;height:90px}
+.trilha{position:absolute;left:18px;right:18px;bottom:20px;height:4px;background:var(--nude);border-radius:4px}
+.pers{position:absolute;bottom:24px;transform:translateX(-50%);font-size:28px;transition:left .8s}
+form{display:grid;gap:10px}
+input,select{padding:12px;border:1px solid var(--nude);border-radius:12px;font-size:16px;width:100%}
+button{padding:14px;border:none;border-radius:14px;background:var(--queimado);color:#fff;font-size:16px}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:#fff;box-shadow:0 -4px 14px rgba(0,0,0,.06)}
+nav button{flex:1;background:none;color:var(--texto);font-size:12px;padding:12px 4px;border-radius:0}
+nav button.on{color:var(--queimado);font-weight:700;border-top:3px solid var(--dourado)}
+.vazio{text-align:center;padding:40px 0}
+.lista div{padding:8px 0;border-bottom:1px solid var(--nude)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>LÊ LASH</h1></header>
+  <main id="main"></main>
+</div>
+<nav id="nav"></nav>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "lelash_dados";
+const ETAPAS = [0, 500, 1000, 2000, 3500, 5000];
+const abas = [["inicio","Início"],["agenda","Agenda"],["metas","Metas"],["financeiro","Financeiro"],["perfil","Perfil"]];
+let dados = JSON.parse(localStorage.getItem(KEY) || "null") || { atend: [], meta: 5000 };
+let aba = "inicio";
+
+function salvar(){ localStorage.setItem(KEY, JSON.stringify(dados)); }
+function fat(){ return dados.atend.filter(a => !a.cancelado).reduce((s, a) => s + a.valor, 0); }
+function brl(v){ return "R$ " + v.toFixed(2).replace(".", ","); }
+
+function render(){
+  const f = fat();
+  const pct = Math.min(100, Math.round(f / dados.meta * 100));
+  const resto = Math.max(0, dados.meta - f);
+  const etapa = ETAPAS.filter(e => f >= e).length;
+
+  if (aba === "inicio") {
+    $("main").innerHTML = `
+      <section class="card">
+        <p>Faturamento acumulado</p>
+        <strong class="valor">${brl(f)}</strong>
+        <div class="barra"><div class="preench" style="width:${pct}%"></div></div>
+        <small>${pct}% da meta de ${brl(dados.meta)} · faltam ${brl(resto)}</small>
+      </section>
+      <section class="card mapa">
+        <p>Etapa ${etapa} de ${ETAPAS.length}</p>
+        <div class="pers" style="left:${pct}%">💅</div>
+        <div class="trilha"></div>
+      </section>
+      <form class="card" id="form">
+        <h2 style="margin:0;font-size:18px">Registrar atendimento</h2>
+        <input id="cli" placeholder="Nome da cliente">
+        <input id="proc" placeholder="Procedimento (ex.: Volume russo)">
+        <input id="val" type="number" step="0.01" placeholder="Valor recebido (R$)">
+        <input id="cus" type="number" step="0.01" placeholder="Custo dos materiais (R$)">
+        <select id="pag"><option>Pix</option><option>Cartão</option><option>Dinheiro</option></select>
+        <p id="erro" style="color:#b00020;margin:0"></p>
+        <button type="submit">Salvar atendimento</button>
+      </form>
+      <section class="card lista">
+        <h2 style="margin:0 0 8px;font-size:18px">Últimos atendimentos</h2>
+        ${dados.atend.slice(0, 10).map(a => `<div>${a.cliente} · ${a.proc || "—"} · ${brl(a.valor)}</div>`).join("") || "<div>Nenhum ainda.</div>"}
+      </section>`;
+
+    $("form").onsubmit = e => {
+      e.preventDefault();
+      const cliente = $("cli").value.trim();
+      const valor = parseFloat($("val").value);
+      if (!cliente) { $("erro").textContent = "Informe o nome da cliente."; return; }
+      if (!(valor > 0)) { $("erro").textContent = "Informe um valor válido."; return; }
+      dados.atend.unshift({
+        cliente,
+        proc: $("proc").value.trim(),
+        valor,
+        custo: parseFloat($("cus").value) || 0,
+        pag: $("pag").value,
+        data: new Date().toISOString()
+      });
+      salvar();
+      render();
+    };
+  } else {
+    const nome = abas.find(a => a[0] === aba)[1];
+    $("main").innerHTML = `<p class="vazio">${nome} em construção.</p>`;
+  }
+
+  $("nav").innerHTML = abas.map(([id, n]) =>
+    `<button class="${aba === id ? "on" : ""}" onclick="aba='${id}';render()">${n}</button>`
+  ).join("");
+}
+
+render();
+</script>
+</body>
+</html>
