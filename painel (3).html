@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LÊ LASH - Painel</title>
+<style>
+  :root { --bebe:#FDF0F5; --bebe-forte:#F6C9DA; --rosa:#E07FA3; --rosa-escuro:#B9557D; --texto:#7A3350; --suave:#B0607F; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; padding:20px 14px; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:linear-gradient(160deg,#FFE4EE 0%,#F7B7CE 45%,#EE8FB2 100%); color:var(--texto); display:flex; justify-content:center; align-items:flex-start; }
+  .card { background:#fff; width:100%; max-width:420px; border-radius:26px; box-shadow:0 12px 30px rgba(185,85,125,.12); padding:22px 18px 20px; }
+  .topo { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  h1 { font-family:Georgia,"Times New Roman",serif; font-weight:400; letter-spacing:4px; font-size:18px; margin:0; color:var(--texto); }
+  .sub { text-align:center; font-size:13px; color:var(--suave); margin-bottom:14px; letter-spacing:.5px; }
+  label { display:block; font-size:13px; color:var(--suave); margin:12px 0 4px; }
+  input { width:100%; padding:12px 14px; border:1px solid var(--bebe-forte); border-radius:14px; font-size:16px; outline:none; background:#fff; color:var(--texto); }
+  input:focus { border-color:var(--rosa); }
+  button { width:100%; margin-top:12px; padding:13px; border:0; border-radius:16px; background:var(--rosa); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+  button.sec { background:transparent; color:var(--suave); font-weight:400; font-size:13px; width:auto; margin-top:0; padding:6px 8px; }
+  button.mini { width:auto; margin-top:8px; padding:7px 14px; font-size:13px; }
+  button:disabled { background:#EDB7CB; }
+  .item { padding:12px 2px; border-bottom:1px solid var(--bebe); }
+  .item .nome { font-weight:600; color:var(--texto); }
+  .item .info { font-size:12px; color:var(--suave); margin-top:2px; }
+  .erro { color:#B03A5B; font-size:13px; min-height:18px; margin-top:8px; text-align:center; }
+  .msg { text-align:center; font-size:13px; color:var(--suave); margin-top:10px; }
+  .hide { display:none !important; }
+  .cartao { position:relative; background:#FFF5F9; border:1px solid var(--bebe-forte); border-radius:22px; padding:20px 16px 18px; text-align:center; overflow:hidden; margin-top:8px; }
+  .cartao h2 { font-family:Georgia,serif; font-weight:400; letter-spacing:5px; font-size:20px; margin:4px 0 2px; color:var(--texto); }
+  .s2 { font-size:12px; color:var(--suave); letter-spacing:1.5px; text-transform:uppercase; }
+  .nomecli { font-size:15px; margin:12px 0 2px; font-weight:600; color:var(--texto); }
+  .tel { font-size:12px; color:var(--suave); }
+  .slots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:14px 0 8px; }
+  .slot { aspect-ratio:1; border-radius:50%; border:1.5px dashed var(--bebe-forte); display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--suave); background:#fff; }
+  .slot.ok { background:var(--rosa); border:1.5px solid var(--rosa); box-shadow:0 4px 10px rgba(224,127,163,.35); }
+  .slot.g { border-color:var(--rosa); font-weight:600; font-size:11px; letter-spacing:.5px; color:var(--rosa-escuro); }
+  .festa { margin-top:12px; background:#E07FA3; color:#fff; border-radius:18px; padding:16px 14px; }
+  .festa h3 { font-family:Georgia,serif; font-weight:400; font-size:17px; margin:8px 0 6px; }
+  .festa p { font-size:13px; line-height:1.55; margin:0; }
+  .dica { font-size:13px; color:var(--suave); margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div id="tela-login">
+    <div class="sub" style="margin-top:4px">Painel do LÊ LASH</div>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password">
+    <button onclick="entrar()">Entrar</button>
+    <div class="erro" id="erro-login" aria-live="polite"></div>
+  </div>
+
+  <div id="tela-painel" class="hide">
+    <div class="topo">
+      <h1>CLIENTES</h1>
+      <button class="sec" onclick="sair()">Sair</button>
+    </div>
+    <input id="busca" type="text" placeholder="Buscar por nome ou telefone" oninput="filtrar()">
+    <div id="lista"></div>
+
+    <div id="area-cartao" class="hide">
+      <button class="sec" onclick="fechar()">← Voltar à lista</button>
+      <div id="cartao"></div>
+      <button id="btn-marcar" onclick="marcar()">Marcar manutenção</button>
+      <div class="erro" id="erro-marcar" aria-live="polite"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCN7_O9w2_l_pcn0pKc5WcZICuriILQcTY",
+    authDomain: "le-lash-48d98.firebaseapp.com",
+    projectId: "le-lash-48d98",
+    storageBucket: "le-lash-48d98.firebasestorage.app",
+    messagingSenderId: "594648752548",
+    appId: "1:594648752548:web:b8e627ec4083af139e2131"
+  };
+
+  const EMAIL_ADMIN = "summerszico019@gmail.com";
+  const TOTAL = 6, PAGAS = 5;
+  const $ = id => document.getElementById(id);
+
+  let todos = [];
+  let selId = null;
+
+  if (typeof firebase === "undefined") {
+    $("erro-login").textContent = "Não consegui conectar. Abra este endereço pelo site do GitHub (começando com https).";
+  } else {
+    firebase.initializeApp(firebaseConfig);
+    initApp();
+  }
+
+  function LASH(c, s) {
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M3 21 Q6 9 12 5" fill="none" stroke="' + c + '" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M8 21 Q10 12 15 8" fill="none" stroke="' + c + '" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M13 21 Q15 14 21 12" fill="none" stroke="' + c + '" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  }
+
+  function montarCartao(c) {
+    const n = c.manutencoes || 0;
+    const primeiro = (c.nome || "").split(" ")[0];
+    let slots = "";
+    for (let i = 1; i <= TOTAL; i++) {
+      const ok = i <= n, g = i === TOTAL;
+      const conteudo = ok ? LASH("#ffffff", 22) : (g ? "Grátis" : String(i));
+      slots += '<div class="slot' + (ok ? " ok" : "") + (g ? " g" : "") + '">' + conteudo + "</div>";
+    }
+    const rodape = n >= TOTAL
+      ? '<div class="festa">' + LASH("#ffffff", 28) +
+        "<h3>Parabéns, " + primeiro + "!</h3>" +
+        "<p>Sua sexta manutenção de cílios é por nossa conta. Foi um presente do LÊ LASH para você. Obrigada por confiar na gente!</p></div>"
+      : '<div class="dica">' + (n === PAGAS
+          ? "Próxima manutenção de cílios grátis!"
+          : "Fez " + n + " de " + PAGAS + " manutenções. A sexta é grátis!") + "</div>";
+
+    $("cartao").innerHTML =
+      '<div class="cartao">' +
+        '<div>' + LASH("#E07FA3", 26) + "<h2>LÊ LASH</h2>" +
+        '<div class="s2">Cartão fidelidade de cílios</div></div>' +
+        '<div class="nomecli">' + (c.nome || "") + "</div>" +
+        '<div class="tel">' + (c.telefone || "") + "</div>" +
+        '<div class="slots">' + slots + "</div>" +
+        rodape +
+      "</div>";
+  }
+
+  function initApp() {
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    let pararEscuta = null;
+
+    auth.onAuthStateChanged(user => {
+      if (pararEscuta) { pararEscuta(); pararEscuta = null; }
+
+      if (!user) {
+        $("tela-login").classList.remove("hide");
+        $("tela-painel").classList.add("hide");
+        return;
+      }
+      if (user.email !== EMAIL_ADMIN) {
+        auth.signOut();
+        $("erro-login").textContent = "Este e-mail não tem acesso ao painel.";
+        return;
+      }
+
+      $("tela-login").classList.add("hide");
+      $("tela-painel").classList.remove("hide");
+
+      pararEscuta = db.collection("clientes").orderBy("nome").onSnapshot(snap => {
+        todos = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+        if (selId && !$("area-cartao").classList.contains("hide")) {
+          abrirCartao(selId);
+        } else {
+          filtrar();
+        }
+      }, () => {
+        $("erro-login").textContent = "Não consegui carregar as clientes. Tente de novo.";
+      });
+    });
+
+    window.entrar = function () {
+      $("erro-login").textContent = "";
+      auth.signInWithEmailAndPassword(EMAIL_ADMIN, $("senha").value)
+        .then(() => { $("senha").value = ""; })
+        .catch(() => { $("erro-login").textContent = "Senha incorreta."; });
+    };
+
+    window.sair = function () {
+      selId = null;
+      auth.signOut();
+    };
+
+    window.filtrar = function () {
+      const lista = $("lista");
+      lista.innerHTML = "";
+      if (!todos.length) {
+        lista.innerHTML = '<div class="msg">Nenhuma cliente cadastrada ainda.</div>';
+        return;
+      }
+      const q = $("busca").value.trim().toLowerCase();
+      const qd = q.replace(/\D/g, "");
+      const achados = todos.filter(c =>
+        (c.nome || "").toLowerCase().includes(q) || (qd && (c.telefone || "").includes(qd))
+      );
+      if (!achados.length) {
+        lista.innerHTML = '<div class="msg">Nenhuma cliente encontrada.</div>';
+        return;
+      }
+      achados.forEach(c => {
+        const row = document.createElement("div");
+        row.className = "item";
+        const nome = document.createElement("div");
+        nome.className = "nome";
+        nome.textContent = c.nome;
+        const info = document.createElement("div");
+        info.className = "info";
+        info.textContent = (c.telefone || "") + " · " + (c.manutencoes || 0) + " de " + TOTAL + " marcas";
+        const btn = document.createElement("button");
+        btn.className = "mini";
+        btn.textContent = "Abrir cartão";
+        btn.onclick = () => abrirCartao(c.id);
+        row.append(nome, info, btn);
+        lista.appendChild(row);
+      });
+    };
+
+    window.abrirCartao = function (id) {
+      selId = id;
+      const c = todos.find(x => x.id === id);
+      if (!c) { fechar(); return; }
+      $("lista").classList.add("hide");
+      $("busca").classList.add("hide");
+      $("area-cartao").classList.remove("hide");
+      montarCartao(c);
+      const b = $("btn-marcar");
+      b.disabled = (c.manutencoes || 0) >= TOTAL;
+      b.textContent = (c.manutencoes || 0) >= TOTAL ? "Cartão completo" : "Marcar manutenção";
+      $("erro-marcar").textContent = "";
+    };
+
+    window.fechar = function () {
+      selId = null;
+      $("area-cartao").classList.add("hide");
+      $("lista").classList.remove("hide");
+      $("busca").classList.remove("hide");
+      filtrar();
+    };
+
+    window.marcar = function () {
+      const id = selId;
+      if (!id) return;
+      $("btn-marcar").disabled = true;
+      db.runTransaction(async t => {
+        const ref = db.collection("clientes").doc(id);
+        const snap = await t.get(ref);
+        const n = snap.data().manutencoes || 0;
+        if (n >= TOTAL) throw new Error("completo");
+        t.update(ref, { manutencoes: n + 1 });
+      }).catch(e => {
+        $("erro-marcar").textContent = e.message === "completo"
+          ? "Este cartão já está completo."
+          : "Não foi possível marcar. Tente de novo.";
+      }).finally(() => {
+        $("btn-marcar").disabled = false;
+      });
+    };
+  }
+</script>
+</body>
+</html>
